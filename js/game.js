@@ -158,14 +158,20 @@ const Game = {
     sanitizeSave(Save.data); Save.write();
     Sfx.setVol(Save.data.settings.vol);
     R.setFov(Save.data.settings.fov || 80);
-    const s = Save.data;
-    TitleScreen.status(s.username ? `Welcome back, ${s.username}.${Net.room ? '' : ' (Offline: online party play needs the shared claude.ai link.)'}` : (Net.room ? 'A new face on Oahu.' : 'A new face on Oahu. (Offline mode)'));
+    TitleScreen.status(this.netLine());
     Net.on('hstart', m => this.onHeistStart(m));
     TitleScreen.ready();
     addEventListener('keydown', e => { if (e.code === 'Escape' && UI.menuOpen && !this.fps) UI.closeMenu(); });
     $('#hubSettings').onclick = () => { Sfx.click(); this.openSettings(); };
     $('#adminBtn').onclick = () => { Sfx.click(); Admin.panel(); };
   },
+  netLine() {
+    const s = Save.data, on = !!Net.room;
+    const off = Net.mode === 'claude' ? ' (Offline: online party play needs the shared claude.ai link.)' : ' (Offline: playing solo. Connect to the internet and reload to play with friends.)';
+    return s.username ? `Welcome back, ${s.username}.${on ? '' : off}` : (on ? 'A new face on Oahu.' : 'A new face on Oahu. (Offline mode)');
+  },
+  // a slow connection joined the online lobby after the title screen was already up
+  onNetMode() { if (TitleScreen.phase !== 'loading') TitleScreen.status(this.netLine()); },
   async start() {
     Sfx.init();
     TitleScreen.leave();
@@ -953,7 +959,10 @@ const Menus = {
     const m = UI.openMenu({
       who: 'Dragona Joestar', sub: 'Party', quote: 'Smooth moves need a smooth crew. Bring up to three friends. Only the leader picks the heist, and everyone comes along.', render: (b) => {
         if (!Net.room) {
-          b.append(h('div', { class: 'box', style: 'padding:14px 16px;max-width:640px' }, h('div', { class: 'cap' }, 'Online play is not available here'), h('div', { class: 'rule' }), h('div', {}, 'Open this game from its claude.ai link while signed in. Share that link with friends (use Share, then give them access) and they can join you here. Your save also syncs to your account there.')));
+          const txt = Net.mode === 'claude'
+            ? ['Online play is not available here', 'Open this game from its claude.ai link while signed in. Share that link with friends (use Share, then give them access) and they can join you here. Your save also syncs to your account there.']
+            : ["You're offline", 'Everything solo still works: heists, the hideout and Oahu. To play with friends, connect to the internet and reload this page. Anyone who opens the same page shows up here.'];
+          b.append(h('div', { class: 'box', style: 'padding:14px 16px;max-width:640px' }, h('div', { class: 'cap' }, txt[0]), h('div', { class: 'rule' }), h('div', {}, txt[1])));
           return;
         }
         if (!Net.connected) b.append(h('div', { class: 'muted', style: 'margin-bottom:8px' }, 'Connecting to the lobby…'));
@@ -1212,6 +1221,7 @@ const Admin = {
     Hub.refreshHud();
   },
   serverNote() {
+    if (Net.mode !== 'claude') return h('div', { class: 'box', style: 'padding:12px 14px' }, "Server tools (bans and announcements) only work in the claude.ai version of the game, where claude.ai checks who owns it. This copy connects players directly, so nobody here can ban or announce.");
     if (!Net.room) return h('div', { class: 'box', style: 'padding:12px 14px' }, 'Server tools need online play. Open the game from its claude.ai link while signed in.');
     if (!Net.canAdmin) return h('div', { class: 'box', style: 'padding:12px 14px' }, "Only the game's owner and its editors can ban players, send announcements or refresh the server. The password opens this panel, but claude.ai decides who can use these tools.");
     return null;

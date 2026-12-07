@@ -59,14 +59,29 @@ const Net = {
   room: null, db: null, user: null, uid: null, ok: false, connected: false, myPeer: null, dbBlocked: false,
   party: null, proom: null, joiningPty: null, peers: [], pending: [], loc: 'title',
   listeners: {}, _bcast: 0, canAdmin: false, bans: [],
+  mode: 'offline', // 'claude' (claude.ai rooms + account) · 'p2p' (other hosts, e.g. GitHub Pages) · 'offline' (solo)
   async init() {
-    if (!window.claude || typeof window.claude.use !== 'function') return;
+    if (!window.claude || typeof window.claude.use !== 'function') return this.initP2P();
+    this.mode = 'claude';
     const use = n => window.claude.use(n).catch(() => null);
     const [user, db, room] = await Promise.all([use('user'), use('db'), use('room')]);
     this.user = user; this.db = db; this.room = room;
     if (user) { try { this.uid = await user.id(); } catch (e) { } try { this.canAdmin = !!(await user.canEdit()); } catch (e) { } }
     if (db) this.watchBans();
     if (room) this.setupRoom();
+  },
+  /* Outside claude.ai: connect players browser to browser (p2p.js). Boot waits a few
+     seconds at most; a slow connection still joins the lobby when it arrives. With no
+     internet the import fails and the game stays solo. */
+  initP2P() {
+    if (typeof P2P === 'undefined') return;
+    const go = P2P.lobby().then(r => {
+      if (!r || this.room) return;
+      this.room = r; this.mode = 'p2p';
+      this.setupRoom(); this.changed();
+      if (Game.onNetMode) Game.onNetMode();
+    }).catch(() => { });
+    return Promise.race([go, wait(4000)]);
   },
   /* ---- server admin: bans live in the shared db (only owner/editors may write them) ---- */
   watchBans() {
