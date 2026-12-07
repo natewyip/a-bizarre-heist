@@ -570,14 +570,16 @@ const UI = {
   },
 
   /* ---- prompt (username etc.) ---- */
-  prompt({ title, label, placeholder = '', max = 16, validate, okText = 'Confirm', password = false, cancel = false }) {
+  ALT: { alt: true }, // what prompt() resolves with when its `alt` button is pressed
+  prompt({ title, label, placeholder = '', max = 16, validate, okText = 'Confirm', password = false, cancel = false, alt = null }) {
     const box = $('#promptBox');
     box.innerHTML = '';
     const input = h('input', { id: 'promptInput', type: password ? 'password' : 'text', maxlength: max, placeholder, autocomplete: password ? 'off' : 'off', spellcheck: 'false' });
     const err = h('div', { class: 'err' });
     const ok = h('button', { class: 'btn gold' }, okText);
     const no = cancel ? h('button', { class: 'btn' }, 'Cancel') : null;
-    box.append(...[h('div', { class: 'cap' }, title || ''), h('div', { class: 'rule' }), label ? h('div', { class: 'muted', style: 'font-size:13px' }, label) : null, input, err, h('div', { class: 'row' }, no, ok)].filter(Boolean));
+    const other = alt ? h('button', { class: 'btn', style: 'margin-right:auto' }, alt) : null;
+    box.append(...[h('div', { class: 'cap' }, title || ''), h('div', { class: 'rule' }), label ? h('div', { class: 'muted', style: 'font-size:13px' }, label) : null, input, err, h('div', { class: 'row' }, other, no, ok)].filter(Boolean));
     box.hidden = false;
     setTimeout(() => input.focus(), 50);
     return new Promise(res => {
@@ -590,6 +592,7 @@ const UI = {
       const close = () => { Sfx.click(); box.hidden = true; res(null); };
       ok.onclick = submit;
       if (no) no.onclick = close;
+      if (other) other.onclick = () => { Sfx.click(); box.hidden = true; res(UI.ALT); };
       input.addEventListener('keydown', e => { if (e.key === 'Enter') submit(); else if (e.key === 'Escape' && cancel) close(); e.stopPropagation(); });
     });
   },

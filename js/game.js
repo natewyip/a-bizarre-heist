@@ -240,10 +240,12 @@ const Game = {
       who: 'Settings', sub: Save.data.username ? `Signed in as ${Save.data.username}` : '', render: (b) => {
         const box = h('div', { style: 'display:flex;flex-direction:column;gap:12px;max-width:460px' });
         this.settingsControls(box);
-        box.append(h('div', { class: 'rule' }), h('div', { class: 'muted', style: 'font-size:13px' }, `Save: ${Net.db && Net.uid && !Net.dbBlocked ? 'kept in your claude.ai account and this browser' : 'kept in this browser only'}.`));
+        box.append(h('div', { class: 'rule' }));
+        if (Account.available()) box.append(Account.panel(), h('div', { class: 'rule' }));
+        else box.append(h('div', { class: 'muted', style: 'font-size:13px' }, `Save: ${Net.db && Net.uid && !Net.dbBlocked ? 'kept in your claude.ai account and this browser' : 'kept in this browser only'}.`));
         const reset = h('button', { class: 'btn red' }, 'Start over (delete my save)');
         reset.onclick = () => {
-          reset.replaceWith(h('div', { class: 'box', style: 'padding:12px' }, h('div', {}, 'This deletes your name, money, Stands and items. It cannot be undone.'), h('div', { style: 'display:flex;gap:8px;margin-top:8px' }, h('button', { class: 'btn red', onclick: async () => { Save.reset(); await Save.flush(); location.reload(); } }, 'Delete everything'), h('button', { class: 'btn', onclick: () => UI.menuOpen.redraw() }, 'Keep my save'))));
+          reset.replaceWith(h('div', { class: 'box', style: 'padding:12px' }, h('div', {}, Account.linked() ? 'This deletes your save on this browser and logs you out. Your linked account keeps its online copy: log in again to get it back.' : 'This deletes your name, money, Stands and items. It cannot be undone.'), h('div', { style: 'display:flex;gap:8px;margin-top:8px' }, h('button', { class: 'btn red', onclick: async () => { Save.reset(); await Save.flush(); location.reload(); } }, 'Delete everything'), h('button', { class: 'btn', onclick: () => UI.menuOpen.redraw() }, 'Keep my save'))));
         };
         box.append(reset);
         b.append(box);
@@ -271,8 +273,12 @@ const Game = {
     const M = 'Meryl Mei Qi', voice = { pitch: 290, cps: 34 };
     let name = Save.data.username;
     await UI.dlg.say(M, 'Hello-', Object.assign({ auto: 450 }, voice));
-    if (!name) {
-      name = await UI.prompt({ title: 'Enter your username', label: '3 to 16 characters: letters, numbers and underscores.', placeholder: 'Username', max: 16, validate: v => /^[A-Za-z0-9_]{3,16}$/.test(v) ? null : 'Use 3 to 16 letters, numbers or underscores.', okText: 'That’s me' });
+    while (!name) {
+      // outside claude.ai, a player with a linked account can log in here instead (new device, or after logging out)
+      const alt = Account.available() ? 'I have an account' : null;
+      const v = await UI.prompt({ title: 'Enter your username', label: '3 to 16 characters: letters, numbers and underscores.', placeholder: 'Username', max: 16, validate: v => /^[A-Za-z0-9_]{3,16}$/.test(v) ? null : 'Use 3 to 16 letters, numbers or underscores.', okText: 'That’s me', alt });
+      if (v === UI.ALT) { if (await Account.loginFlow('')) return; continue; }
+      name = v;
       Save.data.username = name; Save.write(); Net.setLobby();
     }
     await UI.dlg.say(M, `Hello- ${name}.`, voice);
